@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenID Federation メタデータポリシーエディタ</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --surface3: #2a2f45;
+      --border: #2d3252;
+      --accent: #6c8ef7;
+      --accent-dim: #2d3a7a;
+      --accent-hover: #8aa4ff;
+      --text: #e4e6f0;
+      --text-dim: #8890b0;
+      --text-muted: #545878;
+      --danger: #e05555;
+      --success: #4ecb8d;
+      --warning: #f0a050;
+      --info: #50c8f0;
+      --tag-bg: #2a3060;
+      --tag-text: #a0b0ff;
+      --radius: 8px;
+      --radius-sm: 5px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+      min-height: 52px;
+    }
+
+    header h1 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 8px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-radius: 20px;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .spacer { flex: 1; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s;
+      white-space: nowrap;
+      font-family: inherit;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--text-dim);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: rgba(108,142,247,0.08); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-template {
+      background: rgba(240,160,80,0.12);
+      border-color: rgba(240,160,80,0.4);
+      color: var(--warning);
+    }
+    .btn-template:hover { background: rgba(240,160,80,0.2); border-color: var(--warning); }
+
+    .btn-danger-icon {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 4px 6px;
+      font-size: 13px;
+    }
+    .btn-danger-icon:hover { color: var(--danger); background: rgba(224,85,85,0.12); border-radius: 4px; }
+
+    .btn-sm { padding: 4px 10px; font-size: 11px; }
+    .btn-xs { padding: 2px 8px; font-size: 11px; }
+
+    /* ── Main Layout ── */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 420px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Editor Panel ── */
+    .editor-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border-right: 1px solid var(--border);
+    }
+
+    /* Template Banner */
+    .template-banner {
+      display: none;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 16px;
+      background: rgba(240,160,80,0.08);
+      border-bottom: 1px solid rgba(240,160,80,0.25);
+      flex-shrink: 0;
+    }
+    .template-banner.visible { display: flex; }
+    .template-banner-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .template-banner-content { flex: 1; min-width: 0; }
+    .template-banner-title { font-size: 12px; font-weight: 600; color: var(--warning); margin-bottom: 3px; }
+    .template-banner-desc { font-size: 11px; color: var(--text-dim); line-height: 1.6; }
+    .template-banner-close { cursor: pointer; color: var(--text-muted); font-size: 16px; flex-shrink: 0; }
+    .template-banner-close:hover { color: var(--text); }
+
+    /* Entity Tabs */
+    .entity-tabs {
+      display: flex;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      align-items: center;
+    }
+
+    .entity-tab {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 9px 12px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: var(--text-dim);
+      white-space: nowrap;
+      transition: all 0.15s;
+      user-select: none;
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    }
+    .entity-tab:hover { color: var(--text); }
+    .entity-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 3px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+    .tab-close:hover { color: var(--danger); background: rgba(224,85,85,0.12); }
+
+    .tab-add {
+      padding: 8px 10px;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      transition: color 0.15s;
+      flex-shrink: 0;
+    }
+    .tab-add:hover { color: var(--accent); }
+
+    /* Editor Body */
+    .editor-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      gap: 14px;
+      text-align: center;
+    }
+    .empty-state svg { opacity: 0.25; }
+    .empty-state .empty-title { font-size: 14px; font-weight: 600; color: var(--text-dim); }
+    .empty-state .empty-sub { font-size: 12px; line-height: 1.7; }
+    .empty-state .empty-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+    /* Section Label */
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+    /* Parameter Card */
+    .param-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 8px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+    .param-card:hover { border-color: var(--surface3); }
+
+    .param-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .param-name {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      flex: 1;
+    }
+
+    .param-type-badge {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: rgba(108,142,247,0.12);
+      color: var(--text-muted);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+
+    .param-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* Operator Row */
+    .operator-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 26px;
+      gap: 7px;
+      align-items: start;
+    }
+
+    .op-select, .add-op-select {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      outline: none;
+      cursor: pointer;
+      width: 100%;
+    }
+    .op-select:focus, .add-op-select:focus { border-color: var(--accent); }
+
+    .op-value-wrap { display: flex; flex-direction: column; gap: 3px; }
+
+    .op-input {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 6px 9px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    .op-input:focus { border-color: var(--accent); }
+
+    /* Tag Input */
+    .tag-input-wrap {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 6px;
+      min-height: 32px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+      cursor: text;
+      transition: border-color 0.15s;
+    }
+    .tag-input-wrap:focus-within { border-color: var(--accent); }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .tag-del { cursor: pointer; color: var(--text-muted); font-size: 12px; }
+    .tag-del:hover { color: var(--danger); }
+
+    .tag-text-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      min-width: 80px;
+      flex: 1;
+    }
+
+    /* Boolean Toggle */
+    .toggle-wrap { display: flex; gap: 5px; }
+    .toggle-btn {
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text-dim);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .toggle-btn.active-true { background: rgba(78,203,141,0.15); border-color: var(--success); color: var(--success); }
+    .toggle-btn.active-false { background: rgba(224,85,85,0.15); border-color: var(--danger); color: var(--danger); }
+
+    /* Add Operator Row */
+    .add-op-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-top: 3px;
+    }
+
+    /* Add Parameter Row */
+    .add-param-section {
+      margin-top: 14px;
+      padding: 12px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    .add-param-title { font-size: 11px; color: var(--text-muted); margin-bottom: 8px; }
+    .add-param-row { display: flex; gap: 7px; align-items: center; margin-bottom: 6px; }
+    .add-param-input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 6px 10px;
+      font-size: 11px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      outline: none;
+    }
+    .add-param-input:focus { border-color: var(--accent); }
+    .divider-text { font-size: 10px; color: var(--text-muted); }
+
+    .hint { font-size: 10px; color: var(--text-muted); line-height: 1.5; }
+
+    select option { background: #1a1d27; }
+
+    /* ── Preview Panel ── */
+    .preview-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .preview-header h2 { font-size: 11px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.06em; text-transform: uppercase; flex: 1; }
+
+    .preview-body { flex: 1; overflow-y: auto; padding: 14px; }
+
+    .json-display {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 11.5px;
+      line-height: 1.75;
+      white-space: pre;
+      color: var(--text);
+    }
+    .j-key   { color: #79a8f5; }
+    .j-str   { color: #98d9a0; }
+    .j-num   { color: #f0c080; }
+    .j-bool  { color: #d9a0f0; }
+    .j-null  { color: var(--text-muted); }
+
+    /* ── Modal Base ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.hidden { display: none; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+    }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .modal-header h3 { font-size: 14px; font-weight: 600; flex: 1; }
+    .modal-header .modal-sub { font-size: 11px; color: var(--text-muted); }
+
+    .modal-body { padding: 18px; flex: 1; overflow-y: auto; }
+    .modal-footer { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; flex-shrink: 0; }
+
+    /* ── Template Modal ── */
+    .template-modal .modal { width: 780px; max-height: 88vh; }
+
+    .template-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .template-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .template-card:hover { border-color: var(--accent); background: rgba(108,142,247,0.06); }
+
+    .template-card-num {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+    }
+    .template-card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.4;
+    }
+    .template-card-subtitle {
+      font-size: 11px;
+      color: var(--accent);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .template-card-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.6;
+      margin-top: 2px;
+      flex: 1;
+    }
+    .template-card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+    .template-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--tag-bg);
+      color: var(--tag-text);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .template-tag.op-tag {
+      background: rgba(240,160,80,0.12);
+      color: var(--warning);
+    }
+
+    /* Entity Option Modal */
+    .entity-modal .modal { width: 480px; max-height: 80vh; }
+    .entity-option-list { display: flex; flex-direction: column; gap: 6px; }
+    .entity-option {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .entity-option:hover { border-color: var(--accent); background: rgba(108,142,247,0.08); }
+    .entity-option.used { opacity: 0.4; cursor: default; }
+    .entity-option.used:hover { border-color: var(--border); background: var(--surface2); }
+    .eo-name { font-size: 12px; font-weight: 600; font-family: 'SF Mono', 'Fira Code', monospace; color: var(--accent); flex: 1; }
+    .eo-desc { font-size: 11px; color: var(--text-muted); }
+    .eo-used { font-size: 10px; color: var(--text-muted); }
+
+    /* Import Modal */
+    .import-modal .modal { width: 500px; }
+    .import-textarea {
+      width: 100%;
+      height: 190px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+      outline: none;
+      resize: none;
+    }
+    .import-textarea:focus { border-color: var(--accent); }
+
+    .form-group { margin-bottom: 12px; }
+    .form-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; display: block; }
+    .error-msg { font-size: 11px; color: var(--danger); margin-top: 5px; }
+    .hidden { display: none !important; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: var(--surface3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 18px;
+      border-radius: 20px;
+      font-size: 12px;
+      opacity: 0;
+      transition: all 0.25s;
+      z-index: 200;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <h1>OpenID Federation メタデータポリシーエディタ</h1>
+  <span class="badge">OID-Fed 1.0</span>
+  <div class="spacer"></div>
+  <button class="btn btn-template" onclick="openTemplateModal()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+      <rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/>
+      <rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/>
+    </svg>
+    テンプレート
+  </button>
+  <button class="btn btn-ghost" onclick="openImportModal()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 1v9M5 6l3 4 3-4"/><path d="M2 13h12"/>
+    </svg>
+    インポート
+  </button>
+  <button class="btn btn-primary" onclick="downloadPolicy()">
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
+      <path d="M8 1v9M5 6l3 4 3-4"/><path d="M2 14h12"/>
+    </svg>
+    ダウンロード
+  </button>
+</header>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- Editor Panel -->
+  <div class="editor-panel">
+    <!-- Template Banner -->
+    <div class="template-banner" id="templateBanner">
+      <div class="template-banner-icon">📋</div>
+      <div class="template-banner-content">
+        <div class="template-banner-title" id="bannerTitle"></div>
+        <div class="template-banner-desc" id="bannerDesc"></div>
+      </div>
+      <span class="template-banner-close" onclick="clearBanner()">×</span>
+    </div>
+
+    <!-- Entity Tabs -->
+    <div class="entity-tabs" id="entityTabs">
+      <div class="tab-add" onclick="openAddEntityModal()" title="エンティティタイプを追加">＋</div>
+    </div>
+
+    <!-- Editor Body -->
+    <div class="editor-body" id="editorBody">
+      <div class="empty-state">
+        <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M7 7h10M7 11h10M7 15h6"/>
+        </svg>
+        <div class="empty-title">ポリシーが空です</div>
+        <div class="empty-sub">テンプレートから始めるか、<br>エンティティタイプを追加してください</div>
+        <div class="empty-actions">
+          <button class="btn btn-template btn-sm" onclick="openTemplateModal()">テンプレートを選択</button>
+          <button class="btn btn-ghost btn-sm" onclick="openAddEntityModal()">エンティティを追加</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preview Panel -->
+  <div class="preview-panel">
+    <div class="preview-header">
+      <h2>JSON プレビュー</h2>
+      <button class="btn btn-ghost btn-xs" onclick="copyJSON()">コピー</button>
+    </div>
+    <div class="preview-body">
+      <div class="json-display" id="jsonDisplay"><span style="color:var(--text-muted)">// ポリシーが空です</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Template Modal ── -->
+<div class="modal-overlay hidden template-modal" id="templateModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <h3>シナリオテンプレート</h3>
+        <div class="modal-sub">テンプレートを選択するとポリシーが読み込まれます。既存のポリシーは上書きされます。</div>
+      </div>
+      <button class="btn btn-danger-icon" onclick="closeModal('templateModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="template-grid" id="templateGrid"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Add Entity Modal ── -->
+<div class="modal-overlay hidden entity-modal" id="addEntityModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>エンティティタイプを追加</h3>
+      <button class="btn btn-danger-icon" onclick="closeModal('addEntityModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="entity-option-list" id="entityOptionList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Import Modal ── -->
+<div class="modal-overlay hidden import-modal" id="importModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>metadata_policy JSON をインポート</h3>
+      <button class="btn btn-danger-icon" onclick="closeModal('importModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label"><code>metadata_policy</code> オブジェクトを貼り付けてください</label>
+        <textarea class="import-textarea" id="importTextarea"
+          placeholder='{"openid_provider": {"scopes_supported": {"subset_of": ["openid","email"]}}}'>
+        </textarea>
+        <div class="error-msg hidden" id="importError"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('importModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="doImport()">インポート</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ─────────────────────────────────────────────
+//  定数・定義
+// ─────────────────────────────────────────────
+
+const ENTITY_TYPES = [
+  {
+    id: 'openid_provider',
+    label: 'openid_provider',
+    desc: 'OpenID Connect アイデンティティプロバイダ',
+    params: [
+      { name: 'issuer', type: 'string' },
+      { name: 'authorization_endpoint', type: 'string' },
+      { name: 'token_endpoint', type: 'string' },
+      { name: 'userinfo_endpoint', type: 'string' },
+      { name: 'jwks_uri', type: 'string' },
+      { name: 'scopes_supported', type: 'array' },
+      { name: 'response_types_supported', type: 'array' },
+      { name: 'grant_types_supported', type: 'array' },
+      { name: 'id_token_signing_alg_values_supported', type: 'array' },
+      { name: 'userinfo_signing_alg_values_supported', type: 'array' },
+      { name: 'subject_types_supported', type: 'array' },
+      { name: 'token_endpoint_auth_methods_supported', type: 'array' },
+      { name: 'token_endpoint_auth_signing_alg_values_supported', type: 'array' },
+      { name: 'request_object_signing_alg_values_supported', type: 'array' },
+      { name: 'client_registration_types_supported', type: 'array' },
+      { name: 'federation_registration_endpoint', type: 'string' },
+      { name: 'op_policy_uri', type: 'string' },
+      { name: 'op_tos_uri', type: 'string' },
+    ]
+  },
+  {
+    id: 'openid_relying_party',
+    label: 'openid_relying_party',
+    desc: 'OpenID Connect リライングパーティ',
+    params: [
+      { name: 'redirect_uris', type: 'array' },
+      { name: 'response_types', type: 'array' },
+      { name: 'grant_types', type: 'array' },
+      { name: 'application_type', type: 'string' },
+      { name: 'client_name', type: 'string' },
+      { name: 'scope', type: 'string' },
+      { name: 'jwks_uri', type: 'string' },
+      { name: 'token_endpoint_auth_method', type: 'string' },
+      { name: 'token_endpoint_auth_signing_alg', type: 'string' },
+      { name: 'id_token_signed_response_alg', type: 'string' },
+      { name: 'subject_type', type: 'string' },
+      { name: 'client_registration_types', type: 'array' },
+      { name: 'contacts', type: 'array' },
+      { name: 'request_uris', type: 'array' },
+      { name: 'post_logout_redirect_uris', type: 'array' },
+    ]
+  },
+  {
+    id: 'oauth_authorization_server',
+    label: 'oauth_authorization_server',
+    desc: 'OAuth 2.0 認可サーバ',
+    params: [
+      { name: 'issuer', type: 'string' },
+      { name: 'authorization_endpoint', type: 'string' },
+      { name: 'token_endpoint', type: 'string' },
+      { name: 'jwks_uri', type: 'string' },
+      { name: 'scopes_supported', type: 'array' },
+      { name: 'response_types_supported', type: 'array' },
+      { name: 'grant_types_supported', type: 'array' },
+      { name: 'token_endpoint_auth_methods_supported', type: 'array' },
+      { name: 'code_challenge_methods_supported', type: 'array' },
+      { name: 'dpop_signing_alg_values_supported', type: 'array' },
+    ]
+  },
+  {
+    id: 'oauth_client',
+    label: 'oauth_client',
+    desc: 'OAuth 2.0 クライアント',
+    params: [
+      { name: 'redirect_uris', type: 'array' },
+      { name: 'grant_types', type: 'array' },
+      { name: 'client_name', type: 'string' },
+      { name: 'scope', type: 'string' },
+      { name: 'jwks_uri', type: 'string' },
+      { name: 'token_endpoint_auth_method', type: 'string' },
+      { name: 'response_types', type: 'array' },
+      { name: 'contacts', type: 'array' },
+    ]
+  },
+  {
+    id: 'oauth_resource',
+    label: 'oauth_resource',
+    desc: 'OAuth 2.0 リソースサーバ',
+    params: [
+      { name: 'resource', type: 'string' },
+      { name: 'authorization_servers', type: 'array' },
+      { name: 'jwks_uri', type: 'string' },
+      { name: 'scopes_provided', type: 'array' },
+      { name: 'bearer_methods_supported', type: 'array' },
+      { name: 'resource_signing_alg_values_supported', type: 'array' },
+    ]
+  },
+  {
+    id: 'federation_entity',
+    label: 'federation_entity',
+    desc: 'フェデレーションエンティティ (TA / IA)',
+    params: [
+      { name: 'federation_fetch_endpoint', type: 'string' },
+      { name: 'federation_list_endpoint', type: 'string' },
+      { name: 'federation_resolve_endpoint', type: 'string' },
+      { name: 'federation_trust_mark_status_endpoint', type: 'string' },
+      { name: 'federation_trust_mark_list_endpoint', type: 'string' },
+      { name: 'federation_trust_mark_endpoint', type: 'string' },
+      { name: 'organization_name', type: 'string' },
+      { name: 'contacts', type: 'array' },
+      { name: 'homepage_uri', type: 'string' },
+      { name: 'policy_uri', type: 'string' },
+      { name: 'logo_uri', type: 'string' },
+    ]
+  },
+  {
+    id: 'openid_credential_verifier',
+    label: 'openid_credential_verifier',
+    desc: 'OpenID4VP クレデンシャル検証者 (Wallet Profile)',
+    params: [
+      { name: 'redirect_uris', type: 'array' },
+      { name: 'response_uris', type: 'array' },
+      { name: 'request_uris', type: 'array' },
+      { name: 'dcql_queries', type: 'array' },
+      { name: 'vp_formats_supported', type: 'array' },
+      { name: 'client_id_schemes_supported', type: 'array' },
+      { name: 'organization_name', type: 'string' },
+      { name: 'contacts', type: 'array' },
+    ]
+  },
+];
+
+const OPERATORS = ['value', 'add', 'default', 'one_of', 'subset_of', 'superset_of', 'essential', 'regexp'];
+
+const OP_TYPE = {
+  value: 'scalar',
+  add: 'array',
+  default: 'scalar',
+  one_of: 'array',
+  subset_of: 'array',
+  superset_of: 'array',
+  essential: 'boolean',
+  regexp: 'string',
+};
+
+const OP_LABEL = {
+  value: 'value — 固定値',
+  add: 'add — 配列に追加',
+  default: 'default — 既定値',
+  one_of: 'one_of — いずれか一つ',
+  subset_of: 'subset_of — 部分集合',
+  superset_of: 'superset_of — 上位集合',
+  essential: 'essential — 必須',
+  regexp: 'regexp — 正規表現',
+};
+
+// ─────────────────────────────────────────────
+//  テンプレート定義
+// ─────────────────────────────────────────────
+
+const TEMPLATES = [
+  {
+    id: 'rp_grant_types',
+    num: '01',
+    title: 'RPの認可フローを制限',
+    subtitle: 'grant_types: subset_of + superset_of',
+    desc: '大学・業界 federation が参加 RP に対し、authorization_code フロー以外を禁止。implicit フローなど不要なフローを封じます。',
+    ops: ['subset_of', 'superset_of', 'essential'],
+    policy: {
+      openid_relying_party: {
+        grant_types: {
+          subset_of: ['authorization_code', 'refresh_token'],
+          superset_of: ['authorization_code'],
+          essential: true
+        },
+        response_types: {
+          subset_of: ['code'],
+          essential: true
+        }
+      }
+    }
+  },
+  {
+    id: 'client_auth',
+    num: '02',
+    title: 'クライアント認証方式を限定',
+    subtitle: 'token_endpoint_auth_method: one_of + essential',
+    desc: 'federation の RP は private_key_jwt か self_signed_tls_client_auth のみ許可。認証方式を federation 一括で制御し、必須化します。',
+    ops: ['one_of', 'essential'],
+    policy: {
+      openid_relying_party: {
+        token_endpoint_auth_method: {
+          one_of: ['private_key_jwt', 'self_signed_tls_client_auth'],
+          essential: true
+        },
+        token_endpoint_auth_signing_alg: {
+          one_of: ['ES256', 'PS256'],
+          essential: true
+        }
+      }
+    }
+  },
+  {
+    id: 'signing_alg',
+    num: '03',
+    title: '署名アルゴリズムを安全側に統一',
+    subtitle: 'subset_of: ["ES256","PS256"]',
+    desc: '「ES256/PS256 のみ許可、RS256 は不可」という暗号ポリシー。OP と RP 双方の署名アルゴリズムを federation 全体でそろえます。',
+    ops: ['subset_of', 'one_of'],
+    policy: {
+      openid_provider: {
+        id_token_signing_alg_values_supported: {
+          subset_of: ['ES256', 'PS256', 'ES384', 'PS384']
+        },
+        token_endpoint_auth_signing_alg_values_supported: {
+          subset_of: ['ES256', 'PS256']
+        }
+      },
+      openid_relying_party: {
+        id_token_signed_response_alg: {
+          one_of: ['ES256', 'PS256'],
+          essential: true
+        },
+        token_endpoint_auth_signing_alg: {
+          one_of: ['ES256', 'PS256'],
+          essential: true
+        }
+      }
+    }
+  },
+  {
+    id: 'value_fixed',
+    num: '04',
+    title: 'パラメータを強制固定 (value)',
+    subtitle: 'subject_type: value = "pairwise"',
+    desc: '全 RP は pairwise subject_type を使う、など。value は最も強いオペレータで対象パラメータを指定値に強制。null を与えると削除できます。',
+    ops: ['value', 'essential'],
+    policy: {
+      openid_relying_party: {
+        subject_type: {
+          value: 'pairwise'
+        },
+        application_type: {
+          value: 'web'
+        },
+        client_registration_types: {
+          value: ['automatic']
+        }
+      }
+    }
+  },
+  {
+    id: 'contacts_add',
+    num: '05',
+    title: '必須連絡先を federation 側から付与',
+    subtitle: 'contacts: add',
+    desc: '全参加 RP に federation helpdesk の連絡先を入れる運用要件。add を使えば leaf が持つ配列に federation 管理のアドレスを確実に差し込めます。',
+    ops: ['add'],
+    policy: {
+      openid_relying_party: {
+        contacts: {
+          add: ['helpdesk@federation.example.com']
+        }
+      },
+      federation_entity: {
+        contacts: {
+          add: ['admin@federation.example.com', 'helpdesk@federation.example.com']
+        }
+      }
+    }
+  },
+  {
+    id: 'default_values',
+    num: '06',
+    title: 'デフォルト値を federation 側で補完',
+    subtitle: 'grant_types: default',
+    desc: '「値が未設定なら authorization_code を既定値にする」。default は leaf が明示していないときだけ効き、leaf 側で設定済みなら上書きしません。',
+    ops: ['default'],
+    policy: {
+      openid_relying_party: {
+        grant_types: {
+          default: ['authorization_code']
+        },
+        response_types: {
+          default: ['code']
+        },
+        token_endpoint_auth_method: {
+          default: 'private_key_jwt'
+        }
+      }
+    }
+  },
+  {
+    id: 'subset_superset_combo',
+    num: '07',
+    title: '配列の下限・上限を同時に設定',
+    subtitle: 'subset_of + superset_of の併用',
+    desc: 'grant_types を「authorization_code は必須、許可範囲は authorization_code と refresh_token のみ」にする。集合の固定にも使えます。',
+    ops: ['subset_of', 'superset_of'],
+    policy: {
+      openid_relying_party: {
+        grant_types: {
+          subset_of: ['authorization_code', 'refresh_token'],
+          superset_of: ['authorization_code']
+        },
+        response_types: {
+          subset_of: ['code'],
+          superset_of: ['code']
+        }
+      },
+      oauth_client: {
+        grant_types: {
+          subset_of: ['authorization_code', 'client_credentials', 'refresh_token'],
+          superset_of: ['authorization_code']
+        }
+      }
+    }
+  },
+  {
+    id: 'endpoint_restrict',
+    num: '08',
+    title: 'エンドポイントを承認済みURIに限定',
+    subtitle: 'redirect_uris / request_uris: subset_of',
+    desc: 'Verifier の redirect_uris / request_uris / response_uris を上位者が制御。Wallet は許可リスト外の URI をリクエストから拒否すべきとされます。',
+    ops: ['subset_of', 'essential'],
+    policy: {
+      openid_relying_party: {
+        redirect_uris: {
+          subset_of: ['https://rp.example.com/callback', 'https://rp.example.com/silent-callback'],
+          essential: true
+        },
+        request_uris: {
+          subset_of: ['https://rp.example.com/request.jwt']
+        }
+      },
+      openid_credential_verifier: {
+        redirect_uris: {
+          subset_of: ['https://verifier.example.com/callback'],
+          essential: true
+        },
+        response_uris: {
+          subset_of: ['https://verifier.example.com/response'],
+          essential: true
+        }
+      }
+    }
+  },
+  {
+    id: 'verifier_credentials',
+    num: '09',
+    title: 'Verifier が要求できる資格情報を制限',
+    subtitle: 'openid_credential_verifier: dcql_queries ポリシー',
+    desc: 'OpenID Federation Wallet profile で Verifier が要求できるクレデンシャルの型・クレームを上位者が制御。「この verifier は年齢確認だけ」などの制限を課します。',
+    ops: ['subset_of', 'essential', 'value'],
+    policy: {
+      openid_credential_verifier: {
+        redirect_uris: {
+          essential: true
+        },
+        response_uris: {
+          essential: true
+        },
+        client_id_schemes_supported: {
+          subset_of: ['entity_id', 'x509_san_dns']
+        },
+        vp_formats_supported: {
+          subset_of: ['dc+sd-jwt', 'mso_mdoc']
+        },
+        contacts: {
+          essential: true,
+          add: ['trust-registry@federation.example.com']
+        }
+      }
+    }
+  },
+  {
+    id: 'multilayer_governance',
+    num: '10',
+    title: 'Intermediate を通じた多層ポリシー伝播',
+    subtitle: 'TA → IA → Leaf への伝播構造',
+    desc: '国レベル TA が大枠を出し、部門・大学 Intermediate がさらに細かい制限を加える多層 governance。ポリシーは全ての下位エンティティに伝播します。',
+    ops: ['subset_of', 'superset_of', 'essential', 'add', 'value'],
+    policy: {
+      openid_provider: {
+        id_token_signing_alg_values_supported: {
+          subset_of: ['ES256', 'PS256', 'ES384']
+        },
+        subject_types_supported: {
+          subset_of: ['pairwise', 'public']
+        },
+        client_registration_types_supported: {
+          superset_of: ['automatic']
+        },
+        contacts: {
+          add: ['ta-support@trust-anchor.example.com']
+        }
+      },
+      openid_relying_party: {
+        grant_types: {
+          subset_of: ['authorization_code', 'refresh_token'],
+          superset_of: ['authorization_code']
+        },
+        token_endpoint_auth_method: {
+          one_of: ['private_key_jwt', 'self_signed_tls_client_auth'],
+          essential: true
+        },
+        id_token_signed_response_alg: {
+          one_of: ['ES256', 'PS256'],
+          essential: true
+        },
+        contacts: {
+          add: ['ta-support@trust-anchor.example.com'],
+          essential: true
+        }
+      },
+      federation_entity: {
+        contacts: {
+          add: ['ta-admin@trust-anchor.example.com'],
+          essential: true
+        }
+      }
+    }
+  },
+];
+
+// ─────────────────────────────────────────────
+//  State
+// ─────────────────────────────────────────────
+
+let policy = {};
+let activeEntity = null;
+let currentTemplate = null;
+
+// ─────────────────────────────────────────────
+//  Render
+// ─────────────────────────────────────────────
+
+function renderAll() {
+  renderTabs();
+  renderEditor();
+  updatePreview();
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('entityTabs');
+  tabs.innerHTML = '';
+
+  Object.keys(policy).forEach(entityId => {
+    const def = getEntityDef(entityId);
+    const label = def ? def.label : entityId;
+    const tab = document.createElement('div');
+    tab.className = 'entity-tab' + (activeEntity === entityId ? ' active' : '');
+    tab.innerHTML = `<span>${label}</span><span class="tab-close" title="削除">×</span>`;
+    tab.querySelector('span:first-child').onclick = () => setActiveEntity(entityId);
+    tab.querySelector('.tab-close').onclick = (e) => { e.stopPropagation(); removeEntity(entityId); };
+    tabs.appendChild(tab);
+  });
+
+  const addBtn = document.createElement('div');
+  addBtn.className = 'tab-add';
+  addBtn.title = 'エンティティタイプを追加';
+  addBtn.textContent = '＋';
+  addBtn.onclick = openAddEntityModal;
+  tabs.appendChild(addBtn);
+}
+
+function renderEditor() {
+  const body = document.getElementById('editorBody');
+
+  if (!activeEntity || !policy[activeEntity]) {
+    body.innerHTML = `<div class="empty-state">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 7h10M7 11h10M7 15h6"/>
+      </svg>
+      <div class="empty-title">ポリシーが空です</div>
+      <div class="empty-sub">テンプレートから始めるか、<br>エンティティタイプを追加してください</div>
+      <div class="empty-actions">
+        <button class="btn btn-template btn-sm" onclick="openTemplateModal()">テンプレートを選択</button>
+        <button class="btn btn-ghost btn-sm" onclick="openAddEntityModal()">エンティティを追加</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  const entityParams = policy[activeEntity];
+  const def = getEntityDef(activeEntity);
+
+  let html = `<div class="section-label">${escHtml(activeEntity)}</div>`;
+
+  Object.keys(entityParams).forEach(paramName => {
+    const operators = entityParams[paramName];
+    const paramDef = def ? def.params.find(p => p.name === paramName) : null;
+    const pType = paramDef ? paramDef.type : 'any';
+
+    html += `<div class="param-card">
+      <div class="param-header">
+        <div class="param-name">${escHtml(paramName)}</div>
+        <span class="param-type-badge">${pType}</span>
+        <button class="btn btn-danger-icon" onclick="removeParam(${q(activeEntity)},${q(paramName)})" title="パラメータを削除">✕</button>
+      </div>
+      <div class="param-body">
+        ${Object.keys(operators).map(op => renderOpRow(activeEntity, paramName, op, operators[op])).join('')}
+        ${renderAddOpRow(activeEntity, paramName, operators)}
+      </div>
+    </div>`;
+  });
+
+  // Add Parameter Section
+  const usedParams = Object.keys(entityParams);
+  const availableParams = def ? def.params.filter(p => !usedParams.includes(p.name)) : [];
+
+  html += `<div class="add-param-section">
+    <div class="add-param-title">パラメータを追加</div>`;
+
+  if (availableParams.length > 0) {
+    html += `<div class="add-param-row">
+      <select class="add-op-select" id="qps-${esc(activeEntity)}" style="flex:1">
+        <option value="">— パラメータを選択 —</option>
+        ${availableParams.map(p => `<option value="${escAttr(p.name)}">${p.name} (${p.type})</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="addParamFromSelect(${q(activeEntity)})">追加</button>
+    </div>
+    <div class="divider-text" style="text-align:center;margin:6px 0">または カスタム名を入力</div>`;
+  }
+
+  html += `<div class="add-param-row">
+      <input class="add-param-input" type="text" id="cpi-${esc(activeEntity)}"
+        placeholder="カスタムパラメータ名"
+        onkeydown="if(event.key==='Enter')addCustomParam(${q(activeEntity)})"/>
+      <button class="btn btn-ghost btn-sm" onclick="addCustomParam(${q(activeEntity)})">追加</button>
+    </div>
+  </div>`;
+
+  body.innerHTML = html;
+}
+
+function renderOpRow(entityId, paramName, op, value) {
+  const opType = OP_TYPE[op] || 'scalar';
+  const k = `${esc(entityId)}|${esc(paramName)}|${esc(op)}`;
+  const tiId = `ti-${k}`;
+
+  let valueHtml = '';
+
+  if (opType === 'boolean') {
+    const isTrue = value === true;
+    const isFalse = value === false;
+    valueHtml = `<div class="toggle-wrap">
+      <button class="toggle-btn${isTrue?' active-true':''}" onclick="setBoolOp(${q(entityId)},${q(paramName)},${q(op)},true)">true</button>
+      <button class="toggle-btn${isFalse?' active-false':''}" onclick="setBoolOp(${q(entityId)},${q(paramName)},${q(op)},false)">false</button>
+    </div>
+    <div class="hint">true = 必須、false = 不要</div>`;
+
+  } else if (opType === 'array') {
+    const tags = Array.isArray(value) ? value : [];
+    const tagsHtml = tags.map((t, i) =>
+      `<span class="tag">${escHtml(String(t))}<span class="tag-del" onclick="removeTag(${q(entityId)},${q(paramName)},${q(op)},${i})">×</span></span>`
+    ).join('');
+    valueHtml = `<div class="tag-input-wrap" onclick="document.getElementById('${tiId}').focus()">
+      ${tagsHtml}
+      <input class="tag-text-input" id="${tiId}"
+        placeholder="値を入力して Enter"
+        onkeydown="handleTagKey(event,${q(entityId)},${q(paramName)},${q(op)})"/>
+    </div>
+    <div class="hint">Enter またはカンマで追加　Backspace で最後の値を削除</div>`;
+
+  } else {
+    const strVal = value === null ? 'null' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
+    const ph = op === 'regexp'
+      ? 'e.g. ^https://[\\w-]+\\.example\\.com/.*'
+      : 'JSON値: "文字列", 123, true, false, null, ["a","b"]';
+    valueHtml = `<input class="op-input" type="text"
+      value="${escAttr(strVal)}"
+      placeholder="${ph}"
+      onblur="setScalarOp(${q(entityId)},${q(paramName)},${q(op)},this)"/>
+    <div class="hint">${op === 'regexp' ? '正規表現パターン文字列' : '文字列は引用符付き、数値・boolean はそのまま'}</div>`;
+  }
+
+  return `<div class="operator-row">
+    <select class="op-select" onchange="changeOp(${q(entityId)},${q(paramName)},${q(op)},this.value)">
+      ${OPERATORS.map(o => `<option value="${o}"${o===op?' selected':''}>${OP_LABEL[o]||o}</option>`).join('')}
+    </select>
+    <div class="op-value-wrap">${valueHtml}</div>
+    <button class="btn btn-danger-icon" onclick="removeOp(${q(entityId)},${q(paramName)},${q(op)})" title="削除">✕</button>
+  </div>`;
+}
+
+function renderAddOpRow(entityId, paramName, operators) {
+  const usedOps = Object.keys(operators);
+  const avail = OPERATORS.filter(o => !usedOps.includes(o));
+  if (avail.length === 0) return '';
+  return `<div class="add-op-row">
+    <select class="add-op-select" id="aos-${esc(entityId)}-${esc(paramName)}">
+      ${avail.map(o => `<option value="${o}">${OP_LABEL[o]||o}</option>`).join('')}
+    </select>
+    <button class="btn btn-ghost btn-xs" onclick="addOp(${q(entityId)},${q(paramName)})">＋ オペレータを追加</button>
+  </div>`;
+}
+
+// ─────────────────────────────────────────────
+//  JSON Preview
+// ─────────────────────────────────────────────
+
+function buildPolicyJSON() {
+  const out = {};
+  Object.keys(policy).forEach(eid => {
+    const params = policy[eid];
+    const filtered = {};
+    Object.keys(params).forEach(pname => {
+      const ops = params[pname];
+      if (Object.keys(ops).length > 0) filtered[pname] = { ...ops };
+    });
+    if (Object.keys(filtered).length > 0) out[eid] = filtered;
+  });
+  return out;
+}
+
+function syntaxHighlight(json) {
+  const s = JSON.stringify(json, null, 2);
+  return s.replace(/("(\\u[\da-fA-F]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+    if (/^"/.test(m)) {
+      if (/:$/.test(m)) return `<span class="j-key">${escHtml(m)}</span>`;
+      return `<span class="j-str">${escHtml(m)}</span>`;
+    }
+    if (/true|false/.test(m)) return `<span class="j-bool">${m}</span>`;
+    if (/null/.test(m)) return `<span class="j-null">${m}</span>`;
+    return `<span class="j-num">${m}</span>`;
+  });
+}
+
+function updatePreview() {
+  const json = buildPolicyJSON();
+  const el = document.getElementById('jsonDisplay');
+  el.innerHTML = Object.keys(json).length === 0
+    ? '<span style="color:var(--text-muted)">// ポリシーが空です</span>'
+    : syntaxHighlight(json);
+}
+
+function copyJSON() {
+  const txt = JSON.stringify(buildPolicyJSON(), null, 2);
+  navigator.clipboard.writeText(txt).then(() => showToast('JSONをコピーしました'));
+}
+
+function downloadPolicy() {
+  const blob = new Blob([JSON.stringify(buildPolicyJSON(), null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'metadata_policy.json';
+  a.click();
+  showToast('ダウンロードしました');
+}
+
+// ─────────────────────────────────────────────
+//  State mutations
+// ─────────────────────────────────────────────
+
+function setActiveEntity(id) {
+  activeEntity = id;
+  renderTabs();
+  renderEditor();
+}
+
+function addEntity(id) {
+  if (policy[id]) { closeModal('addEntityModal'); setActiveEntity(id); return; }
+  policy[id] = {};
+  activeEntity = id;
+  renderAll();
+  closeModal('addEntityModal');
+}
+
+function removeEntity(id) {
+  delete policy[id];
+  if (activeEntity === id) {
+    const rem = Object.keys(policy);
+    activeEntity = rem.length > 0 ? rem[0] : null;
+  }
+  renderAll();
+}
+
+function addParam(entityId, paramName) {
+  if (!paramName.trim()) return;
+  if (!policy[entityId]) return;
+  if (policy[entityId][paramName]) return;
+  policy[entityId][paramName] = {};
+  renderEditor();
+  updatePreview();
+}
+
+function addParamFromSelect(entityId) {
+  const sel = document.getElementById(`qps-${entityId}`);
+  if (sel && sel.value) addParam(entityId, sel.value);
+}
+
+function addCustomParam(entityId) {
+  const inp = document.getElementById(`cpi-${entityId}`);
+  if (inp && inp.value.trim()) { addParam(entityId, inp.value.trim()); inp.value = ''; }
+}
+
+function removeParam(entityId, paramName) {
+  delete policy[entityId][paramName];
+  renderEditor();
+  updatePreview();
+}
+
+function addOp(entityId, paramName) {
+  const sel = document.getElementById(`aos-${entityId}-${paramName}`);
+  if (!sel) return;
+  const op = sel.value;
+  const opType = OP_TYPE[op] || 'scalar';
+  policy[entityId][paramName][op] = opType === 'array' ? [] : opType === 'boolean' ? true : '';
+  renderEditor();
+  updatePreview();
+}
+
+function removeOp(entityId, paramName, op) {
+  delete policy[entityId][paramName][op];
+  renderEditor();
+  updatePreview();
+}
+
+function changeOp(entityId, paramName, oldOp, newOp) {
+  if (oldOp === newOp) return;
+  const oldVal = policy[entityId][paramName][oldOp];
+  delete policy[entityId][paramName][oldOp];
+  const opType = OP_TYPE[newOp] || 'scalar';
+  policy[entityId][paramName][newOp] = opType === 'array'
+    ? (Array.isArray(oldVal) ? oldVal : [])
+    : opType === 'boolean'
+    ? (typeof oldVal === 'boolean' ? oldVal : true)
+    : (typeof oldVal === 'string' ? oldVal : '');
+  renderEditor();
+  updatePreview();
+}
+
+function setBoolOp(entityId, paramName, op, val) {
+  policy[entityId][paramName][op] = val;
+  renderEditor();
+  updatePreview();
+}
+
+function setScalarOp(entityId, paramName, op, inputEl) {
+  const raw = inputEl.value.trim();
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { parsed = raw; }
+  policy[entityId][paramName][op] = parsed;
+  updatePreview();
+}
+
+function handleTagKey(event, entityId, paramName, op) {
+  if (event.key === 'Enter' || event.key === ',') {
+    event.preventDefault();
+    const val = event.target.value.trim().replace(/,$/, '');
+    if (!val) return;
+    if (!Array.isArray(policy[entityId][paramName][op])) policy[entityId][paramName][op] = [];
+    policy[entityId][paramName][op].push(val);
+    event.target.value = '';
+    const k = `${entityId}|${paramName}|${op}`;
+    renderEditor();
+    updatePreview();
+    setTimeout(() => { const el = document.getElementById(`ti-${k}`); if (el) el.focus(); }, 0);
+  } else if (event.key === 'Backspace' && event.target.value === '') {
+    const arr = policy[entityId][paramName][op];
+    if (Array.isArray(arr) && arr.length > 0) {
+      arr.pop();
+      const k = `${entityId}|${paramName}|${op}`;
+      renderEditor();
+      updatePreview();
+      setTimeout(() => { const el = document.getElementById(`ti-${k}`); if (el) el.focus(); }, 0);
+    }
+  }
+}
+
+function removeTag(entityId, paramName, op, index) {
+  const arr = policy[entityId][paramName][op];
+  if (Array.isArray(arr)) { arr.splice(index, 1); renderEditor(); updatePreview(); }
+}
+
+// ─────────────────────────────────────────────
+//  Modals
+// ─────────────────────────────────────────────
+
+function openTemplateModal() {
+  const grid = document.getElementById('templateGrid');
+  grid.innerHTML = TEMPLATES.map(t => `
+    <div class="template-card" onclick="loadTemplate('${t.id}')">
+      <div class="template-card-num">シナリオ ${t.num}</div>
+      <div class="template-card-title">${t.title}</div>
+      <div class="template-card-subtitle">${t.subtitle}</div>
+      <div class="template-card-desc">${t.desc}</div>
+      <div class="template-card-tags">
+        ${t.ops.map(o => `<span class="template-tag op-tag">${o}</span>`).join('')}
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('templateModal').classList.remove('hidden');
+}
+
+function loadTemplate(id) {
+  const tpl = TEMPLATES.find(t => t.id === id);
+  if (!tpl) return;
+
+  // Deep copy policy
+  policy = JSON.parse(JSON.stringify(tpl.policy));
+
+  const entities = Object.keys(policy);
+  activeEntity = entities.length > 0 ? entities[0] : null;
+  currentTemplate = tpl;
+
+  // Show banner
+  const banner = document.getElementById('templateBanner');
+  document.getElementById('bannerTitle').textContent = `シナリオ ${tpl.num}：${tpl.title}`;
+  document.getElementById('bannerDesc').textContent = tpl.desc;
+  banner.classList.add('visible');
+
+  renderAll();
+  closeModal('templateModal');
+  showToast(`テンプレート「${tpl.title}」を読み込みました`);
+}
+
+function clearBanner() {
+  document.getElementById('templateBanner').classList.remove('visible');
+  currentTemplate = null;
+}
+
+function openAddEntityModal() {
+  const list = document.getElementById('entityOptionList');
+  list.innerHTML = ENTITY_TYPES.map(e => {
+    const used = !!policy[e.id];
+    return `<div class="entity-option${used?' used':''}" onclick="${used?'':  `addEntity('${e.id}')`}">
+      <span class="eo-name">${e.label}</span>
+      <span class="eo-desc">${e.desc}</span>
+      ${used ? '<span class="eo-used">追加済み</span>' : ''}
+    </div>`;
+  }).join('') + `
+    <div style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+      <div class="form-label">カスタムエンティティタイプ</div>
+      <div style="display:flex;gap:8px">
+        <input class="add-param-input" type="text" id="customEntityInput"
+          placeholder="e.g. my_custom_entity"
+          onkeydown="if(event.key==='Enter')addCustomEntity()"/>
+        <button class="btn btn-ghost btn-sm" onclick="addCustomEntity()">追加</button>
+      </div>
+    </div>`;
+  document.getElementById('addEntityModal').classList.remove('hidden');
+}
+
+function addCustomEntity() {
+  const inp = document.getElementById('customEntityInput');
+  if (inp && inp.value.trim()) addEntity(inp.value.trim());
+}
+
+function openImportModal() {
+  document.getElementById('importTextarea').value = '';
+  document.getElementById('importError').classList.add('hidden');
+  document.getElementById('importModal').classList.remove('hidden');
+}
+
+function doImport() {
+  const raw = document.getElementById('importTextarea').value.trim();
+  const errEl = document.getElementById('importError');
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('JSONオブジェクトが必要です');
+    policy = {};
+    Object.keys(parsed).forEach(eid => {
+      policy[eid] = {};
+      const params = parsed[eid];
+      if (typeof params === 'object' && !Array.isArray(params)) {
+        Object.keys(params).forEach(pname => {
+          policy[eid][pname] = {};
+          const ops = params[pname];
+          if (typeof ops === 'object' && !Array.isArray(ops)) {
+            Object.keys(ops).forEach(op => { policy[eid][pname][op] = ops[op]; });
+          }
+        });
+      }
+    });
+    activeEntity = Object.keys(policy)[0] || null;
+    currentTemplate = null;
+    clearBanner();
+    renderAll();
+    closeModal('importModal');
+    showToast('インポートしました');
+  } catch (err) {
+    errEl.textContent = 'エラー: ' + err.message;
+    errEl.classList.remove('hidden');
+  }
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.classList.add('hidden'); });
+});
+
+// ─────────────────────────────────────────────
+//  Utilities
+// ─────────────────────────────────────────────
+
+function getEntityDef(id) { return ENTITY_TYPES.find(e => e.id === id); }
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(s) { return String(s).replace(/"/g,'&quot;'); }
+function esc(s) { return String(s).replace(/\\/g,'\\\\').replace(/`/g,'\\`'); }
+// Wrap in backtick-quoted JS string for onclick attributes
+function q(s) { return '`' + esc(s) + '`'; }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─────────────────────────────────────────────
+//  Init
+// ─────────────────────────────────────────────
+
+renderAll();
+</script>
+</body>
+</html>
